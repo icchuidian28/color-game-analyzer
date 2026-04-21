@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Algorithmic Variance Tracker</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
     <style>
         :root {
             --bg-color: #f8fafc;
@@ -188,7 +189,7 @@
         /* Chart Container */
         .chart-container {
             position: relative;
-            height: 250px;
+            height: 280px; /* Slightly taller to accommodate percentages on top */
             width: 100%;
         }
 
@@ -276,6 +277,9 @@
     </div>
 
     <script>
+        // Register the DataLabels plugin
+        Chart.register(ChartDataLabels);
+
         const categories = ['Red', 'Yellow', 'Green', 'Blue', 'Pink', 'White'];
         const chartColors = ['#ef4444', '#eab308', '#22c55e', '#3b82f6', '#ec4899', '#cbd5e1'];
 
@@ -300,12 +304,32 @@
                 }]
             },
             options: {
+                layout: {
+                    padding: { top: 25 } // Prevents percentage text from getting cut off at the top
+                },
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
                     y: { beginAtZero: true, ticks: { stepSize: 1 } }
                 },
-                plugins: { legend: { display: false } }
+                plugins: { 
+                    legend: { display: false },
+                    datalabels: {
+                        anchor: 'end',
+                        align: 'top',
+                        color: '#475569',
+                        font: {
+                            weight: 'bold',
+                            size: 11
+                        },
+                        formatter: function(value) {
+                            if (state.totalTurns === 0) return '0%';
+                            let totalDiceRolled = state.totalTurns * 3;
+                            let percentage = ((value / totalDiceRolled) * 100).toFixed(1);
+                            return percentage + '%';
+                        }
+                    }
+                }
             }
         });
 
