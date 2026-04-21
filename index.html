@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algorithmic Variance Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .dashboard {
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .header h1 { margin: 0 0 8px 0; font-size: 1.5rem; }
+        .header p { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
+
+        /* Controls */
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        @media (min-width: 600px) {
+            .controls { grid-template-columns: repeat(6, 1fr); }
+        }
+
+        button {
+            border: none;
+            border-radius: 8px;
+            padding: 16px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        button:active { transform: scale(0.95); }
+        button:hover { opacity: 0.9; }
+
+        .btn-red { background-color: #ef4444; }
+        .btn-yellow { background-color: #eab308; }
+        .btn-green { background-color: #22c55e; }
+        .btn-blue { background-color: #3b82f6; }
+        .btn-pink { background-color: #ec4899; }
+        .btn-white { background-color: #f8fafc; color: #334155; border: 2px solid #cbd5e1; text-shadow: none;}
+
+        .reset-wrapper { display: flex; justify-content: flex-end; }
+        .btn-reset { 
+            background-color: var(--text-muted); 
+            padding: 10px 20px; 
+            font-size: 0.9rem; 
+            color: white;
+            text-shadow: none;
+        }
+
+        /* Stats & Streaks */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        @media (min-width: 768px) {
+            .stats-grid { grid-template-columns: repeat(6, 1fr); }
+        }
+
+        .streak-card {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .color-label { font-weight: 600; font-size: 1.1rem; }
+        .streak-value { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums;}
+        .streak-text { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* Threshold Badges */
+        .badge {
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-weight: 600;
+            display: inline-block;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .streak-card.cold-5 .badge { opacity: 1; background-color: #fef08a; color: #854d0e; }
+        .streak-card.cold-7 .badge { opacity: 1; background-color: #fed7aa; color: #9a3412; }
+        .streak-card.cold-10 .badge { opacity: 1; background-color: #fecaca; color: #991b1b; }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* Educational Footer */
+        .educational-note {
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .static-probability {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 12px;
+            font-weight: 700;
+            font-family: monospace;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        <div class="card">
+            <div class="header">
+                <h1>Data Logger</h1>
+                <p>Total Turns Logged: <span id="totalTurns" style="font-weight: bold;">0</span></p>
+            </div>
+
+            <div class="controls">
+                <button class="btn-red" onclick="logTurn('Red')">Red</button>
+                <button class="btn-yellow" onclick="logTurn('Yellow')">Yellow</button>
+                <button class="btn-green" onclick="logTurn('Green')">Green</button>
+                <button class="btn-blue" onclick="logTurn('Blue')">Blue</button>
+                <button class="btn-pink" onclick="logTurn('Pink')">Pink</button>
+                <button class="btn-white" onclick="logTurn('White')">White</button>
+            </div>
+
+            <div class="reset-wrapper">
+                <button class="btn-reset" onclick="resetData()">Reset Data</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0; font-size:1.2rem; margin-bottom: 16px;">Cold Streak Tracker</h2>
+            <div class="stats-grid" id="streakGrid">
+                </div>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0; font-size:1.2rem; margin-bottom: 16px;">Historical Distribution</h2>
+            <div class="chart-container">
+                <canvas id="distributionChart"></canvas>
+            </div>
+        </div>
+
+        <div class="educational-note">
+            <strong>The Mathematical Reality:</strong> No matter how high the "Turns Since Last Seen" counter gets, the algorithm does not adjust. A color that hasn't appeared in 15 turns still has the exact same probability of appearing on the next roll as a color that just appeared 3 times in a row.
+            
+            <div class="static-probability">
+                <span>Probability of NEXT output:</span>
+                <span>All Colors = 16.67% (1/6)</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const categories = ['Red', 'Yellow', 'Green', 'Blue', 'Pink', 'White'];
+        const chartColors = ['#ef4444', '#eab308', '#22c55e', '#3b82f6', '#ec4899', '#cbd5e1'];
+
+        // State Management
+        let state = {
+            total: 0,
+            counts: { Red: 0, Yellow: 0, Green: 0, Blue: 0, Pink: 0, White: 0 },
+            streaks: { Red: 0, Yellow: 0, Green: 0, Blue: 0, Pink: 0, White: 0 }
+        };
+
+        // Chart Initialization
+        const ctx = document.getElementById('distributionChart').getContext('2d');
+        let distChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: categories,
+                datasets: [{
+                    label: 'Total Appearances',
+                    data: [0, 0, 0, 0, 0, 0],
+                    backgroundColor: chartColors,
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Initialize UI
+        function initStreakUI() {
+            const grid = document.getElementById('streakGrid');
+            grid.innerHTML = '';
+            categories.forEach(color => {
+                grid.innerHTML += `
+                    <div class="streak-card" id="streak-card-${color}">
+                        <div class="color-label" style="color: ${getColorHex(color)}">${color}</div>
+                        <div class="streak-value" id="streak-val-${color}">0</div>
+                        <div class="streak-text">turns ago</div>
+                        <div><span class="badge" id="badge-${color}">Normal</span></div>
+                    </div>
+                `;
+            });
+        }
+
+        function getColorHex(color) {
+            const map = { 'Red':'#ef4444', 'Yellow':'#ca8a04', 'Green':'#16a34a', 'Blue':'#2563eb', 'Pink':'#db2777', 'White':'#475569' };
+            return map[color];
+        }
+
+        // Logic
+        function logTurn(selectedColor) {
+            state.total++;
+            state.counts[selectedColor]++;
+
+            // Update streaks
+            categories.forEach(color => {
+                if (color === selectedColor) {
+                    state.streaks[color] = 0; // Reset the one that hit
+                } else {
+                    state.streaks[color]++; // Increment others
+                }
+            });
+
+            updateUI();
+        }
+
+        function resetData() {
+            state.total = 0;
+            categories.forEach(c => {
+                state.counts[c] = 0;
+                state.streaks[c] = 0;
+            });
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('totalTurns').innerText = state.total;
+
+            // Update Chart
+            distChart.data.datasets[0].data = categories.map(c => state.counts[c]);
+            distChart.update();
+
+            // Update Streaks
+            categories.forEach(color => {
+                const streak = state.streaks[color];
+                document.getElementById(`streak-val-${color}`).innerText = streak;
+                
+                const card = document.getElementById(`streak-card-${color}`);
+                const badge = document.getElementById(`badge-${color}`);
+                
+                // Reset classes
+                card.className = 'streak-card';
+                
+                // Apply threshold logic
+                if (streak >= 10) {
+                    card.classList.add('cold-10');
+                    badge.innerText = '10+ TURNS';
+                } else if (streak >= 7) {
+                    card.classList.add('cold-7');
+                    badge.innerText = '7+ TURNS';
+                } else if (streak >= 5) {
+                    card.classList.add('cold-5');
+                    badge.innerText = '5+ TURNS';
+                } else {
+                    badge.innerText = '';
+                }
+            });
+        }
+
+        // Boot
+        initStreakUI();
+    </script>
+</body>
+</html>
